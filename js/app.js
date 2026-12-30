@@ -10,6 +10,10 @@ import { TiltView } from './tiltview.js';
 import { Forces } from './forces.js';
 import { ForceView } from './forceview.js';
 import { Waiting } from './waiting.js';
+import { Sprint } from './sprint.js';
+import { sunTimes } from './sun.js';
+import { ExtrasView, duration } from './extras.js';
+import { Menu, EXTRAS, NIGHTS } from './menu.js';
 import { startMotion } from './motion.js';
 import { CONFIG } from './config.js';
 
@@ -30,12 +34,12 @@ const MESSAGES = {
 };
 
 const tracker = new Tracker();
-const compass = new Compass($('compass'), (dir) => setText($('dirName'), dir.name));
+const compass = new Compass($('compass'), () => {});
 const meter = new SpeedMeter($('meter'), $('speed'));
 const wake = new WakeLock((held) => setNote('wake', held || !isIos ? '' :
   'Displej môže zhasnúť: Nastavenia → Displej a jas → Uzamykanie → Nikdy'));
 
-// V telefóne ostáva len toto: kalibrácia držiaka, zvolený doplnok a začiatok čakania. Poloha nie.
+// V telefóne ostáva len toto: kalibrácia držiaka, nastavené zobrazenie a začiatok čakania. Poloha nie.
 const memory = (key) => ({
   load() {
     try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
@@ -45,12 +49,15 @@ const memory = (key) => ({
   },
 });
 const tiltStore = memory('auto-panel-tilt-1');
-const extraStore = memory('auto-panel-extra-1');
+const viewStore = memory('auto-panel-view-1');
 const waitStore = memory('auto-panel-wait-1');
 
 const forceView = new ForceView($('forces'));
 const waiting = new Waiting($('waitTitle'), $('waitTime'), $('btnWait'));
+const extrasView = new ExtrasView($('sprint'), $('sun'), $('speeds'));
 let forces = null;
+let sprint = new Sprint();
+let sun = null; // { rise, set } podľa polohy, len v pamäti
 const tiltView = new TiltView($('roll'), $('pitch'));
 let tilt = null;
 let tiltProblem = '';  // prečo senzory nejdú
@@ -77,12 +84,41 @@ function statusText(s) {
   return '';
 }
 
+function showExtra(s) {
+  const now = Date.now();
+  const place = tracker.tripPoint;
+  sun = place ? sunTimes(now, place.lat, place.lon) : null;
+  if (view.extra === 'sprint') extrasView.showSprint(sprint);
+  if (view.extra === 'sun') extrasView.showSun(sun, now);
+  if (view.extra === 'speeds') extrasView.showSpeeds(s);
+}
+
+function applyNight() {
+  const now = Date.now();
+  const dark = view.night === 'on' || (view.night === 'auto' && sun !== null && (now < sun.rise || now >= sun.set));
+  const value = dark ? 'on' : 'off';
+  if (document.body.dataset.night !== value) document.body.dataset.night = value;
+}
+
+// ---------- Čelné sklo ----------
+function showHud(s, message) {
+  if ($('hud').hidden) return;
+  const known = !message && s.speedKmh !== null;
+  setText($('hudSpeed'), known ? String(s.speedKmh) : '–');
+  $('hudSpeed').dataset.zone = known ? $('speed').dataset.zone : 'none';
+  const status = message ? MESSAGES[message][0] : statusText(s);
+  setText($('hudStatus'), [demo ? 'DEMO' : '', status].filter(Boolean).join(' · '));
+}
+
+function openHud() {
+  $('hud').hidden = false;
+  update();
+}
+
 function showFacts(s) {
-  const minutes = Math.floor(s.tripMs / 60000);
-  const hours = Math.floor(minutes / 60);
   const km = s.tripKm < 100 ? s.tripKm.toFixed(1).replace('.', ',') : String(Math.round(s.tripKm));
   setText($('tripKm'), `${km} km`);
-  setText($('tripTime'), hours ? `${hours} h ${minutes % 60} min` : `${minutes} min`);
+  setText($('tripTime'), duration(s.tripMs));
   setText($('altitude'), s.altitude === null ? '–' : `${Math.round(s.altitude)} m`);
 }
 
@@ -97,6 +133,9 @@ function update() {
   panel.dataset.speed = s.signal === 'ok' ? 'live' : 'held';
 
   showFacts(s);
+  showExtra(s);
+  applyNight();
+  showHud(s, message);
   if (message) {
     meter.set(null);
     setText($('msgTitle'), MESSAGES[message][0]);
@@ -106,9 +145,6 @@ function update() {
   }
 
   compass.setHeading(s.heading);
-  if (s.heading === null) {
-    setText($('dirName'), 'smer po rozjazde');
-  }
   setText($('speed'), s.speedKmh === null ? '–' : String(s.speedKmh));
   meter.set(s.speedKmh);
   setText($('status'), statusText(s));
@@ -116,6 +152,7 @@ function update() {
 
 function onFix(fix) {
   const used = tracker.addFix(fix, Date.now());
+  if (used && fix.speed !== null && tracker.speedKmh !== null) sprint.add(fix.time, tracker.speedKmh);
   if (used && tracker.speedKmh >= CONFIG.moveOnKmh) drivingUntil = Date.now() + 3000;
   if (used && tilt && tracker.speedKmh !== null) tilt.addSpeed(fix.time, tracker.speedKmh / 3.6);
   update();
@@ -143,7 +180,7 @@ function drawTilt() {
   if (!tilt) return;
   const s = tilt.snapshot(Date.now());
   tiltView.show(s.roll, s.pitch);
-  if (extra === 'forces') forceView.showDot(forceState(s));
+  if (view.extra === 'forces') forceView.showDot(forceState(s));
 }
 
 // Keď náklon nesedí (nekalibrované, pohnutý držiak), sily by boli vymyslené.
@@ -171,7 +208,8 @@ function updateTilt() {
   const main = tiltNotice || tiltProblem || (s.roll === null ? TILT_TEXT[s.state] : '');
   setText($('tiltStatus'), main);
   $('panel').dataset.tiltText = main ? 'status' : 'numbers';
-  setNote('tilt', main ? '' : s.state === 'learning' ? TILT_TEXT.learning : s.gps ? '' : 'Náklon je bez GPS menej presný');
+  // Keď je náklon vypnutý, hlásenie nesmie zmiznúť spolu s ním.
+  setNote('tilt', main ? (view.tilt ? '' : main) : s.state === 'learning' ? TILT_TEXT.learning : s.gps ? '' : 'Náklon je bez GPS menej presný');
 }
 
 function notice(text, ms) {
@@ -201,24 +239,33 @@ async function calibrate() {
   else notice('Hotovo, toto je nula', 3000);
 }
 
-// ---------- Doplnok vpravo, vždy len jeden ----------
-const EXTRAS = ['forces', 'wait', 'none'];
-let extra = '';
+// ---------- Zobrazenie ----------
+const view = { extra: 'forces', compass: true, tilt: true, facts: true, night: 'off', ...viewStore.load() };
+if (!(view.extra in EXTRAS)) view.extra = 'forces';
+if (!(view.night in NIGHTS)) view.night = 'off';
 
-function chooseExtra(name) {
-  extra = EXTRAS.includes(name) ? name : EXTRAS[0];
-  $('panel').dataset.extra = extra;
-  for (const button of document.querySelectorAll('[data-extra][type="button"]')) {
-    button.setAttribute('aria-pressed', String(button.dataset.extra === extra));
-  }
+function applyView() {
+  const { dataset } = $('panel');
+  dataset.extra = view.extra;
+  for (const part of ['compass', 'tilt', 'facts']) dataset[`${part}Show`] = view[part] ? 'on' : 'off';
+  menu.refresh();
+  applyNight();
 }
 
-// Ťuknutie na doplnok ho prepne na ďalší, za jazdy nie.
+function changeView(key, value) {
+  view[key] = value;
+  viewStore.save(view);
+  applyView();
+  update();
+}
+
+// Ťuknutie na doplnok ukáže ďalší, aj počas jazdy.
 function nextExtra() {
-  if (isDriving() && !demo) return;
-  chooseExtra(EXTRAS[(EXTRAS.indexOf(extra) + 1) % EXTRAS.length]);
-  extraStore.save(extra);
+  const names = Object.keys(EXTRAS);
+  changeView('extra', names[(names.indexOf(view.extra) + 1) % names.length]);
 }
+
+const menu = new Menu($('menu'), { view, change: changeView, onCalibrate: calibrate, onHud: openHud });
 
 // ---------- Spustenie ----------
 function showPanel(screen) {
@@ -248,6 +295,7 @@ async function startReal() {
 
   tilt = new Tilt(tiltStore);
   forces = new Forces();
+  sprint = new Sprint();
   waiting.open(waitStore);
   startMotion(onMotion);
 
@@ -276,6 +324,7 @@ function startDemo() {
   blocked = null;
   tilt = new Tilt(); // demo skutočnú kalibráciu nečíta ani neprepíše
   forces = new Forces();
+  sprint = new Sprint();
   waiting.open(null);
   drivingUntil = 0;
   tiltProblem = '';
@@ -289,6 +338,8 @@ function stopDemo() {
   demo.stop();
   demo = null;
   tilt = null;
+  sun = null;
+  menu.close();
   waiting.open(null);
   setNote('tilt', '');
   meter.reset();
@@ -305,10 +356,9 @@ $('btnDemo').addEventListener('click', startDemo);
 $('btnCalibrate').addEventListener('click', calibrate);
 $('btnExitDemo').addEventListener('click', stopDemo);
 $('extra').addEventListener('click', nextExtra);
-for (const button of document.querySelectorAll('.choice button')) {
-  button.addEventListener('click', () => { chooseExtra(button.dataset.extra); extraStore.save(extra); });
-}
-chooseExtra(extraStore.load());
+$('btnMenu').addEventListener('click', () => menu.open());
+$('hud').addEventListener('click', () => { $('hud').hidden = true; });
+applyView();
 $('retry').addEventListener('click', () => location.reload());
 
 document.addEventListener('visibilitychange', () => {

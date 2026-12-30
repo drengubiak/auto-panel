@@ -4,12 +4,13 @@ Palubný panel do auta pre starší iPhone. Čisté HTML, CSS a JavaScript, bez 
 
 - **Fáza 1:** 3D kompas podľa GPS a rýchlosť.
 - **Fáza 2:** náklon auta do strán, stúpanie a klesanie.
-- **Fáza 3:** sily v aute a skóre plynulosti, stopky na čakanie. Doplnok vpravo je vždy len jeden, vyberá sa pred Štartom.
+- **Fáza 3:** sily v aute a skóre plynulosti, stopky na čakanie. Doplnok vpravo je vždy len jeden.
+- **Verzia 1.4:** Zrýchlenie, Slnko, Rýchlosti, nočný režim, čelné sklo a ponuka Zobrazenie na prepínanie priamo v paneli.
 - Stĺpec rýchlosti, hodiny, kilometre, čas od Štartu a nadmorská výška.
 
 ## Súkromie
 
-Poloha ostáva v telefóne. Appka ju nikam neposiela ani neukladá, v telefóne si pamätá len kalibráciu náklonu, zvolený doplnok a začiatok bežiaceho čakania. Spojenie s cudzími adresami blokuje pravidlo v `index.html`.
+Poloha ostáva v telefóne. Appka ju nikam neposiela ani neukladá, v telefóne si pamätá len kalibráciu náklonu, nastavené zobrazenie a začiatok bežiaceho čakania. Spojenie s cudzími adresami blokuje pravidlo v `index.html`.
 
 ## Úpravy
 

@@ -22,7 +22,6 @@
 <body data-screen="start">
 
   <main id="panel" class="panel" data-view="message">
-    <div id="dirName" class="direction"></div>
     <div id="clock" class="clock"></div>
 
     <section id="compass" class="compass" aria-hidden="true"></section>
@@ -55,6 +54,9 @@
           <div id="waitTime" class="wait-time"></div>
           <button id="btnWait" class="btn-wait" type="button"></button>
         </div>
+        <div id="sprint" class="extra-pair extra-sprint"></div>
+        <div id="sun" class="extra-pair extra-sun"></div>
+        <div id="speeds" class="extra-pair extra-speeds"></div>
       </div>
     </section>
 
@@ -66,17 +68,23 @@
         <div><b id="altitude"></b><small>nad morom</small></div>
       </div>
       <button id="btnCalibrate" class="btn-foot btn-calibrate" type="button">Kalibrovať</button>
+      <button id="btnMenu" class="btn-foot" type="button">Zobrazenie</button>
     </footer>
   </main>
 
+  <div id="menu" class="menu" hidden></div>
+
+  <!-- Čelné sklo: obraz je zrkadlovo otočený, správne sa číta v odraze -->
+  <div id="hud" class="hud" hidden>
+    <div class="hud-mirror">
+      <div id="hudSpeed" class="hud-speed"></div>
+      <div class="hud-unit">km/h</div>
+      <div id="hudStatus" class="hud-status"></div>
+    </div>
+  </div>
+
   <div id="start" class="start">
     <button id="btnStart" class="btn-start" type="button">Štart</button>
-    <div class="choice" role="group" aria-label="Doplnok vpravo">
-      <span>Doplnok</span>
-      <button type="button" data-extra="forces">Sily a skóre</button>
-      <button type="button" data-extra="wait">Čakanie</button>
-      <button type="button" data-extra="none">Nič</button>
-    </div>
     <button id="btnDemo" class="btn-small" type="button">Demo jazda</button>
     <p id="startHint" class="start-hint"></p>
     <p id="offline" class="start-offline"></p>

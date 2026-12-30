@@ -46,6 +46,9 @@ export const CONFIG = {
   speedSmoothS: 0.45,    // plynulosť pohybu stĺpca v sekundách
   speedPeakHoldMs: 4000, // ako dlho ostane čiarka na najvyššej rýchlosti
 
+  // Ponuka Zobrazenie sa bez dotyku zavrie po tomto čase.
+  menuCloseMs: 8000,
+
   // Nadmorskú výšku s horšou presnosťou neukazuj.
   maxAltitudeErrorM: 30,
 

@@ -45,6 +45,9 @@ export class Tracker {
   startTrip(now) {
     this.tripStart = now;
     this.tripM = 0;
+    this.driveMs = 0;
+    this.standMs = 0;
+    this.maxKmh = null;
     this.tripPoint = null; // posledná už započítaná poloha
   }
 
@@ -99,12 +102,26 @@ export class Tracker {
     const ms = fix.time - last.time;
     if (ms <= 3000 && last.kmh !== null && point.kmh !== null) {
       const kmh = (last.kmh + point.kmh) / 2;
-      if (kmh >= CONFIG.zeroBelowKmh) this.tripM += (kmh / MS_TO_KMH) * (ms / 1000);
+      if (kmh >= CONFIG.zeroBelowKmh) {
+        this.tripM += (kmh / MS_TO_KMH) * (ms / 1000);
+        this.driveMs += ms;
+        // Najvyššia až z dvoch meraní po sebe, aby neplatil jeden výstrelok GPS.
+        this.maxKmh = Math.max(this.maxKmh ?? 0, Math.min(last.kmh, point.kmh));
+      } else {
+        this.standMs += ms;
+      }
     } else {
       // Po výpadku signálu (tunel) započítaj aspoň priamu vzdialenosť.
       const m = distanceM(last, fix);
-      if (m < Math.max(CONFIG.trackMinM, fix.accuracy)) return;
-      if (this.derivedKmh(last, fix) <= CONFIG.maxDerivedKmh) this.tripM += m;
+      if (m < Math.max(CONFIG.trackMinM, fix.accuracy)) {
+        // V stoji sa GPS ozýva zriedka. Keď obe merania hovoria nula, auto stálo celý čas.
+        const still = (p) => p.kmh !== null && p.kmh < CONFIG.zeroBelowKmh;
+        if (!still(last) || !still(point)) return;
+        this.standMs += ms;
+      } else if (this.derivedKmh(last, fix) <= CONFIG.maxDerivedKmh) {
+        this.tripM += m;
+        this.driveMs += ms;
+      }
     }
     this.tripPoint = point;
   }
@@ -148,6 +165,9 @@ export class Tracker {
       speedKmh: kmh === null ? null : (kmh < CONFIG.zeroBelowKmh ? 0 : Math.round(kmh)),
       altitude: usable ? this.altitude : null,
       tripKm: this.tripM / 1000,
+      avgKmh: this.driveMs > 10000 ? (this.tripM / this.driveMs) * 1000 * MS_TO_KMH : null,
+      maxKmh: this.maxKmh,
+      standMs: this.standMs,
       tripMs: this.tripStart === null ? 0 : now - this.tripStart,
       heading: this.heading,
       headingLive: signal === 'ok' && this.moving && this.headingFresh,
