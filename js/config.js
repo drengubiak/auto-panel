@@ -36,4 +36,28 @@ export const CONFIG = {
 
   // O koľko stupňov treba prejsť za hranicu, aby sa zmenil nápis (napr. S na SV).
   labelHysteresisDeg: 4,
+
+  // ---------- Náklon auta ----------
+  // Za koľko sekúnd akcelerometer opraví náklon z gyroskopu: v stoji, počas jazdy, bez GPS.
+  tiltStandS: 1.5,
+  tiltDriveS: 8,
+  tiltNoGpsS: 15,
+
+  // Vyhladenie náklonu na displeji v sekundách.
+  tiltSmoothS: 0.35,
+
+  // O koľko môže rýchlosť z GPS meškať za senzormi. Appka si počas rozbiehania
+  // sama vyberie to, ktoré najlepšie sedí. Kým nevie, použije gpsLagMs.
+  gpsLagMs: 500,
+  gpsLagChoicesMs: [0, 250, 500, 750, 1000, 1250, 1500],
+
+  // Koľko rozbiehania a brzdenia treba, kým appka verí, že pozná predok auta.
+  forwardWeight: 12,
+
+  // Väčší náklon ako toto trvajúci pár sekúnd znamená, že sa pohol držiak.
+  holderMovedDeg: 25,
+
+  // Auto na obrázku sa nakláňa toľkokrát viac než naozaj, aby bolo vidno aj malé uhly.
+  // Čísla v stupňoch sú vždy skutočné.
+  tiltPictureGain: 2,
 };

@@ -3,6 +3,10 @@ import { Gps } from './gps.js';
 import { Compass } from './compass.js';
 import { Demo } from './demo.js';
 import { WakeLock } from './wake.js';
+import { Tilt } from './tilt.js';
+import { TiltView } from './tiltview.js';
+import { startMotion } from './motion.js';
+import { CONFIG } from './config.js';
 
 const $ = (id) => document.getElementById(id);
 const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
@@ -28,6 +32,23 @@ const compass = new Compass($('compass'), (dir) => {
 const wake = new WakeLock((held) => setNote('wake', held || !isIos ? '' :
   'Displej môže zhasnúť: Nastavenia → Displej a jas → Uzamykanie → Nikdy'));
 
+// Kalibrácia náklonu ostáva v telefóne. Je to len poloha držiaka, nie poloha auta.
+const TILT_KEY = 'auto-panel-tilt-1';
+const tiltStore = {
+  load() {
+    try { return JSON.parse(localStorage.getItem(TILT_KEY)); } catch { return null; }
+  },
+  save(data) {
+    try { localStorage.setItem(TILT_KEY, JSON.stringify(data)); } catch { /* bez pamäte platí do zavretia */ }
+  },
+};
+const tiltView = new TiltView($('roll'), $('pitch'));
+let tilt = null;
+let tiltProblem = '';  // prečo senzory nejdú
+let tiltNotice = '';   // krátka správa po ťuknutí na Kalibrovať
+let noticeTimer = 0;
+let calibrating = false;
+
 let gps = null;
 let demo = null;
 let blocked = null; // kľúč z MESSAGES, keď niet čo ukázať
@@ -48,6 +69,7 @@ function statusText(s) {
 }
 
 function update() {
+  updateTilt();
   const s = tracker.snapshot(Date.now());
   const message = blocked || (s.signal === 'waiting' ? 'waiting' : null);
   const panel = $('panel');
@@ -73,8 +95,68 @@ function update() {
 }
 
 function onFix(fix) {
-  tracker.addFix(fix, Date.now());
+  const used = tracker.addFix(fix, Date.now());
+  if (used && tilt && tracker.speedKmh !== null) tilt.addSpeed(fix.time, tracker.speedKmh / 3.6);
   update();
+}
+
+// ---------- Náklon ----------
+const TILT_TEXT = {
+  waiting: 'Čakám na senzory…',
+  uncalibrated: 'Zastav na rovine a ťukni na Kalibrovať',
+  moved: 'Držiak sa pohol, nakalibruj znova',
+  learning: 'Zatiaľ približne, učím sa, kde je predok auta',
+  ok: '',
+};
+
+function onMotion(t, force, gyro) {
+  if (!tilt) return;
+  tilt.addMotion(t, force, gyro);
+  if (!tiltFrame) tiltFrame = requestAnimationFrame(drawTilt);
+}
+
+let tiltFrame = 0;
+function drawTilt() {
+  tiltFrame = 0;
+  if (!tilt) return;
+  const s = tilt.snapshot(Date.now());
+  tiltView.show(s.roll, s.pitch);
+}
+
+function updateTilt() {
+  if (!tilt) return;
+  const s = tilt.snapshot(Date.now());
+  $('tilt').dataset.state = tiltProblem ? 'off' : s.state;
+  if (s.roll === null) tiltView.show(null, null);
+  const text = s.state === 'ok' && !s.gps ? 'Bez GPS menej presné' : TILT_TEXT[s.state];
+  setText($('tiltStatus'), tiltNotice || tiltProblem || text);
+}
+
+function notice(text, ms) {
+  clearTimeout(noticeTimer);
+  tiltNotice = text;
+  if (ms) noticeTimer = setTimeout(() => { tiltNotice = ''; updateTilt(); }, ms);
+  updateTilt();
+}
+
+const isDriving = () => {
+  const { speedKmh } = tracker.snapshot(Date.now());
+  return speedKmh !== null && speedKmh >= CONFIG.zeroBelowKmh;
+};
+
+async function calibrate() {
+  if (calibrating || !tilt || tiltProblem) return;
+  if (isDriving()) return notice('Najprv zastav na rovine', 4000);
+  calibrating = true;
+  const target = tilt;
+  notice('Nehýb telefónom…');
+  await new Promise((r) => setTimeout(r, 2500)); // nech sa po ťuknutí ustáli
+  calibrating = false;
+  if (target !== tilt) return notice('');
+  if (isDriving()) return notice('Najprv zastav na rovine', 4000);
+  const failed = target.calibrate();
+  if (failed) notice(failed === 'nodata' ? 'Senzory neposielajú údaje' : 'Telefón sa hýbal, skús to znova', 5000);
+  else notice('Hotovo, toto je nula', 3000);
 }
 
 // ---------- Spustenie ----------
@@ -102,9 +184,13 @@ async function startReal() {
   blocked = 'asking';
   showPanel('real');
 
+  tilt = new Tilt(tiltStore);
+  startMotion(onMotion);
+
   // Keby iOS na senzory neodpovedal, GPS sa aj tak spustí.
   const granted = await Promise.race([motion, new Promise((r) => setTimeout(r, 30000, false))]);
-  setNote('motion', granted ? '' : 'Pohybové senzory nie sú povolené (kompas ich nepotrebuje)');
+  if (!granted) tiltProblem = 'Senzory nie sú povolené. Zavri appku, otvor ju a povoľ ich.';
+  else setTimeout(() => { if (!tilt.lastT) tiltProblem = 'Senzory neposielajú údaje'; }, 4000);
 
   if (!navigator.geolocation) {
     blocked = 'unsupported';
@@ -124,14 +210,19 @@ function startDemo() {
   tracker.reset();
   compass.reset();
   blocked = null;
-  demo = new Demo(onFix);
+  tilt = new Tilt(); // demo skutočnú kalibráciu nečíta ani neprepíše
+  tiltProblem = '';
+  demo = new Demo({ onFix, onMotion });
   demo.start();
   showPanel('demo');
+  setTimeout(calibrate, 1000);
 }
 
 function stopDemo() {
   demo.stop();
   demo = null;
+  tilt = null;
+  notice('');
   clearInterval(uiTimer);
   tracker.reset();
   compass.reset();
@@ -141,6 +232,7 @@ function stopDemo() {
 
 $('btnStart').addEventListener('click', startReal);
 $('btnDemo').addEventListener('click', startDemo);
+$('btnCalibrate').addEventListener('click', calibrate);
 $('btnExitDemo').addEventListener('click', stopDemo);
 $('retry').addEventListener('click', () => location.reload());
 

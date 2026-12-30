@@ -23,17 +23,25 @@
   <main id="panel" class="panel" data-view="message">
     <section id="compass" class="compass" aria-hidden="true"></section>
 
-    <section class="readout">
-      <div class="values">
+    <section class="values">
         <div id="dir" class="dir">–</div>
         <div id="dirName" class="dir-name"></div>
-        <div class="speed"><span id="speed" class="speed-num">–</span><span class="speed-unit">km/h</span></div>
+        <div class="speed"><div id="speed" class="speed-num">–</div><div class="speed-unit">km/h</div></div>
         <div id="status" class="status"></div>
-      </div>
-      <div class="message">
+    </section>
+
+    <section class="message">
         <h1 id="msgTitle"></h1>
         <p id="msgText"></p>
         <button id="retry" class="btn-small" type="button" hidden>Skúsiť znova</button>
+    </section>
+
+    <section id="tilt" class="tilt">
+      <div id="roll" class="gauge"></div>
+      <div id="pitch" class="gauge"></div>
+      <div class="tilt-foot">
+        <div id="tiltStatus" class="tilt-status"></div>
+        <button id="btnCalibrate" class="btn-calibrate" type="button">Kalibrovať</button>
       </div>
     </section>
   </main>

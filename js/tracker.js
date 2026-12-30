@@ -40,12 +40,13 @@ export class Tracker {
   }
 
   // fix: { time, lat, lon, accuracy, speed (m/s | null), heading (° | null) }
+  // Vráti true, keď sa poloha dala použiť.
   addFix(fix, now) {
-    if (fix.time <= this.lastTime) return;
+    if (fix.time <= this.lastTime) return false;
     this.lastTime = fix.time;
     this.anyAt = now;
     this.accuracy = fix.accuracy;
-    if (!(fix.accuracy <= CONFIG.maxAccuracyM)) return;
+    if (!(fix.accuracy <= CONFIG.maxAccuracyM)) return false;
 
     if (this.goodAt !== null && now - this.goodAt > CONFIG.lostMs) {
       this.history = [];
@@ -72,6 +73,7 @@ export class Tracker {
       }
     }
     this.history.push(fix);
+    return true;
   }
 
   // Najnovšia staršia poloha, ktorá je dosť ďaleko na spoľahlivý výpočet.

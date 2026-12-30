@@ -80,7 +80,7 @@ export class Compass {
   }
 
   resize() {
-    const size = Math.round(Math.min(this.host.clientWidth * 0.86, this.host.clientHeight * 1.12));
+    const size = Math.round(Math.min(this.host.clientWidth * 0.92, this.host.clientHeight * 1.12));
     if (!size || size === this.size) return;
     this.size = size;
     this.scene.style.setProperty('--d', `${size}px`);
