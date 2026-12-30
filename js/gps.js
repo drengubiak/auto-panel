@@ -54,6 +54,8 @@ export class Gps {
       accuracy: c.accuracy,
       speed: c.speed,
       heading: c.heading,
+      altitude: c.altitude,
+      altitudeAccuracy: c.altitudeAccuracy,
     });
   }
 

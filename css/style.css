@@ -5,6 +5,8 @@
   --accent: #6fd3ff;
   --north: #ff5147;
   --warn: #ffc44d;
+  --green: #3ddc84;
+  --orange: #ff9f2e;
   --tilt: 52deg;
   color-scheme: dark;
 }
@@ -40,90 +42,120 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template: 100% / 37% 24% 39%;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  grid-template:
+    "direction clock   tilt" auto
+    "compass   speed   tilt" minmax(0, 1fr)
+    "foot      foot    foot" auto / 36fr 28fr 36fr;
+  column-gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 2.5dvh) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
-.panel > * { min-width: 0; min-height: 0; grid-row: 1; }
+.panel > * { min-width: 0; min-height: 0; }
 
 body[data-screen="start"] .panel { visibility: hidden; }
 
-.compass { position: relative; grid-column: 1; }
-.values { grid-column: 2; align-self: center; text-align: center; }
-.message { grid-column: 1 / 3; align-self: center; justify-self: center; text-align: center; max-width: 88%; }
-.tilt { grid-column: 3; }
+.direction { grid-area: direction; }
+.clock { grid-area: clock; }
+.compass { grid-area: compass; position: relative; }
+.speed { grid-area: speed; }
+.message { grid-area: compass / compass / speed / speed; }
+.tilt { grid-area: tilt; }
+.foot { grid-area: foot; }
 
+.panel[data-view="message"] .direction,
 .panel[data-view="message"] .compass,
-.panel[data-view="message"] .values { visibility: hidden; }
+.panel[data-view="message"] .speed { visibility: hidden; }
 .panel[data-view="values"] .message { display: none; }
 
-/* ---------- Údaje ---------- */
-.dir {
-  font-size: min(32dvh, 14.8vw);
-  line-height: 0.95;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  transition: opacity 0.6s;
-}
+/* ---------- Hore: smer a hodiny ---------- */
+.direction, .clock { align-self: center; text-align: center; white-space: nowrap; line-height: 1.2; }
+.direction { transition: opacity 0.6s; }
+.dir { font-size: min(8.5dvh, 4vw); font-weight: 800; }
+.dir-name { font-size: min(5.4dvh, 2.5vw); font-weight: 600; color: var(--accent); }
+.panel[data-heading="held"] .direction { opacity: 0.55; }
 
-.dir-name {
-  min-height: 1.3em;
-  font-size: min(6dvh, 2.8vw);
-  line-height: 1.3;
-  font-weight: 600;
-  color: var(--accent);
-  white-space: nowrap;
-  transition: opacity 0.6s;
-}
-
-.speed { margin-top: 3dvh; transition: opacity 0.6s; }
-
-.speed-num {
-  font-size: min(18dvh, 8.4vw);
-  line-height: 1;
+.clock {
+  font-size: min(8.5dvh, 4vw);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.speed-unit { font-size: min(5.6dvh, 2.6vw); line-height: 1.2; font-weight: 600; color: var(--muted); }
+/* ---------- Rýchlosť ---------- */
+.speed {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / auto minmax(0, 1fr);
+  align-items: center;
+  padding-top: 2.5dvh;
+}
+.speed-text { text-align: center; transition: opacity 0.6s; }
+.speed-num {
+  font-size: min(18dvh, 8.2vw);
+  line-height: 1;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  transition: color 0.4s;
+}
+.speed-num[data-zone="orange"] { color: var(--orange); }
+.speed-num[data-zone="red"] { color: var(--north); }
+.speed-unit { font-size: min(5.6dvh, 2.6vw); line-height: 1.3; font-weight: 600; color: var(--muted); }
+.panel[data-speed="held"] .speed-text,
+.panel[data-speed="held"] .meter { opacity: 0.45; }
+
+.meter { display: flex; gap: 6px; height: 100%; padding: 6px 0; transition: opacity 0.6s; }
+.meter-scale { position: relative; width: 25px; }
+.meter-scale span {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+  font-size: 12px;
+  line-height: 1;
+  font-weight: 600;
+  color: var(--muted);
+}
+.meter-bars { position: relative; display: flex; flex-direction: column; width: 34px; }
+.bar { flex: 1; margin: 1px 0; border-radius: 2px; background: currentColor; opacity: 0.15; transition: opacity 0.15s; }
+.bar.on { opacity: 1; }
+.bar.green { color: var(--green); }
+.bar.orange { color: var(--orange); }
+.bar.red { color: var(--north); }
+.meter-peak {
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--text);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
 
 .status {
-  min-height: 2.4em;
-  margin-top: 1dvh;
+  grid-column: 1 / 3;
+  min-height: 1.3em;
+  text-align: center;
   font-size: min(5dvh, 2.4vw);
-  line-height: 1.2;
+  line-height: 1.3;
   font-weight: 700;
   color: var(--warn);
 }
 
-.panel[data-heading="held"] .dir,
-.panel[data-heading="held"] .dir-name { opacity: 0.55; }
-.panel[data-heading="none"] .dir { opacity: 0.35; }
-.panel[data-speed="held"] .speed { opacity: 0.45; }
-
 /* ---------- Hlásenia ---------- */
-.message h1 { font-size: min(9.5dvh, 4.6vw); line-height: 1.15; font-weight: 800; color: var(--warn); }
-.message p { margin-top: 2.5dvh; font-size: min(5.6dvh, 2.7vw); line-height: 1.4; }
-.message button { margin-top: 4dvh; }
+.message { align-self: center; justify-self: center; max-width: 92%; text-align: center; }
+.message h1 { font-size: min(8.5dvh, 4.2vw); line-height: 1.15; font-weight: 800; color: var(--warn); }
+.message p { margin-top: 2dvh; font-size: min(5.2dvh, 2.5vw); line-height: 1.35; }
+.message button { margin-top: 3dvh; }
 
 /* ---------- Náklon ---------- */
 .tilt {
   display: grid;
-  grid-template: minmax(0, 1fr) minmax(0, 1fr) auto / minmax(0, 1fr);
-  gap: 1dvh;
-  padding: 3dvh 0 2dvh 10px;
+  grid-template: auto auto / minmax(0, 1fr) minmax(0, 1fr);
+  align-content: center;
+  gap: 2dvh 8px;
 }
-
-.gauge { display: flex; align-items: center; min-height: 0; }
-.tilt-picture { flex: 1 1 58%; min-width: 0; height: 100%; }
-.tilt-text { flex: 0 0 42%; text-align: center; }
-
-.tilt-number {
-  font-size: min(16dvh, 7.4vw);
-  line-height: 1;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-.tilt-word { min-height: 1.3em; font-size: min(5dvh, 2.3vw); line-height: 1.3; font-weight: 600; color: var(--accent); }
+.gauge { text-align: center; transition: opacity 0.6s; }
+.tilt-picture { display: block; width: 100%; height: 23dvh; }
+.tilt-number { font-size: min(11dvh, 5.2vw); line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.tilt-word { min-height: 1.3em; font-size: min(4.6dvh, 2.2vw); line-height: 1.3; font-weight: 600; color: var(--accent); }
 
 .horizon { stroke: #5d6f80; stroke-width: 1.2; stroke-dasharray: 3 3; }
 .road { stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; }
@@ -137,15 +169,35 @@ body[data-screen="start"] .panel { visibility: hidden; }
 .car-lamp { fill: #fff3c4; }
 .car-plate { fill: #6d8193; }
 
-.tilt[data-state="learning"] .tilt-number { opacity: 0.6; }
-.tilt[data-state="waiting"] .gauge,
-.tilt[data-state="uncalibrated"] .gauge,
-.tilt[data-state="moved"] .gauge,
-.tilt[data-state="off"] .gauge { opacity: 0.35; }
+.panel[data-tilt="learning"] .tilt-number { opacity: 0.6; }
+.panel[data-tilt="waiting"] .gauge,
+.panel[data-tilt="uncalibrated"] .gauge,
+.panel[data-tilt="moved"] .gauge,
+.panel[data-tilt="off"] .gauge { opacity: 0.35; }
 
-.tilt-foot { display: flex; align-items: center; gap: 10px; min-height: 44px; }
-.tilt-status { flex: 1; font-size: 14px; line-height: 1.2; font-weight: 600; color: var(--warn); }
-.btn-calibrate {
+.tilt-status {
+  grid-column: 1 / 3;
+  min-height: 2.5em;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.25;
+  font-weight: 600;
+  color: var(--warn);
+}
+
+/* ---------- Spodný riadok ---------- */
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 1dvh;
+  padding: 1.2dvh 0;
+  border-top: 1px solid #1c2731;
+}
+.facts { flex: 1; display: flex; justify-content: space-evenly; text-align: center; white-space: nowrap; }
+.facts b { display: block; font-size: min(5.6dvh, 2.7vw); line-height: 1.15; font-weight: 700; font-variant-numeric: tabular-nums; }
+.facts small { display: block; font-size: 12px; line-height: 1.2; color: var(--muted); }
+.btn-foot {
   flex: none;
   min-height: 44px;
   padding: 0 18px;
@@ -154,9 +206,11 @@ body[data-screen="start"] .panel { visibility: hidden; }
   font-size: 16px;
   font-weight: 700;
 }
-.btn-calibrate:active { background: #2d3c4a; }
-.tilt[data-state="uncalibrated"] .btn-calibrate,
-.tilt[data-state="moved"] .btn-calibrate { background: var(--accent); color: #04222f; }
+.btn-foot:active { background: #2d3c4a; }
+.panel[data-tilt="uncalibrated"] .btn-calibrate,
+.panel[data-tilt="moved"] .btn-calibrate { background: var(--accent); color: #04222f; }
+.demo-badge { display: none; color: var(--warn); }
+body[data-screen="demo"] .demo-badge { display: block; }
 
 /* ---------- 3D kompas ---------- */
 .scene {
@@ -173,7 +227,7 @@ body[data-screen="start"] .panel { visibility: hidden; }
 .plate, .plate > * { position: absolute; left: 50%; top: 50%; }
 
 .plate {
-  top: 53%;
+  top: 47%;
   width: 0;
   height: 0;
   transform-style: preserve-3d;
@@ -277,21 +331,6 @@ body[data-screen="start"] .start { display: flex; }
 .start-offline { min-height: 1.4em; margin-top: -2dvh; font-size: 14px; color: var(--muted); }
 
 /* ---------- Okraje ---------- */
-.demo-badge {
-  position: absolute;
-  top: max(8px, env(safe-area-inset-top));
-  left: max(14px, env(safe-area-inset-left));
-  display: none;
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 22px;
-  background: #1c2731;
-  color: var(--warn);
-  font-size: 15px;
-  font-weight: 800;
-}
-body[data-screen="demo"] .demo-badge { display: block; }
-
 .notes, .version {
   position: absolute;
   bottom: max(3px, calc(env(safe-area-inset-bottom) - 15px));
@@ -305,19 +344,28 @@ body[data-screen="start"] .notes { display: none; }
 
 /* ---------- Na výšku (núdzovo) ---------- */
 @media (orientation: portrait) {
-  .panel { grid-template: 38% 24% 38% / 100%; }
-  .panel > * { grid-column: 1; }
-  .compass { grid-row: 1; }
-  .values { grid-row: 2; }
-  .message { grid-row: 1 / 3; }
-  .tilt { grid-row: 3; padding: 0 16px 24px; }
-  .dir { font-size: 10dvh; }
-  .dir-name { font-size: 2.6dvh; }
-  .speed { margin-top: 0; }
-  .speed-num { font-size: 5dvh; }
-  .speed-unit, .status { font-size: 2dvh; }
+  .panel {
+    grid-template:
+      "clock" auto
+      "direction" auto
+      "compass" minmax(0, 1fr)
+      "speed" 26dvh
+      "tilt" auto
+      "foot" auto / minmax(0, 1fr);
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .clock, .dir { font-size: 7vw; }
+  .dir-name { font-size: 5vw; }
+  .speed { justify-self: center; width: 70%; }
+  .speed-num { font-size: 18vw; }
+  .speed-unit, .status { font-size: 4.5vw; }
   .message h1 { font-size: 7vw; }
   .message p { font-size: 4.4vw; }
-  .tilt-number { font-size: 6dvh; }
-  .tilt-word { font-size: 2dvh; }
+  .tilt-picture { height: 11dvh; }
+  .tilt-number { font-size: 8vw; }
+  .tilt-word { font-size: 4vw; }
+  .facts b { font-size: 4.2vw; }
+  .btn-foot { padding: 0 12px; }
+  .foot { gap: 6px; margin-bottom: 14px; }
 }

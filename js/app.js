@@ -4,6 +4,8 @@ import { Compass } from './compass.js';
 import { Demo } from './demo.js';
 import { WakeLock } from './wake.js';
 import { Tilt } from './tilt.js';
+import { SpeedMeter } from './speedmeter.js';
+import { startClock } from './clock.js';
 import { TiltView } from './tiltview.js';
 import { startMotion } from './motion.js';
 import { CONFIG } from './config.js';
@@ -29,6 +31,7 @@ const compass = new Compass($('compass'), (dir) => {
   setText($('dir'), dir.short);
   setText($('dirName'), dir.name);
 });
+const meter = new SpeedMeter($('meter'), $('speed'));
 const wake = new WakeLock((held) => setNote('wake', held || !isIos ? '' :
   'Displej môže zhasnúť: Nastavenia → Displej a jas → Uzamykanie → Nikdy'));
 
@@ -68,6 +71,15 @@ function statusText(s) {
   return '';
 }
 
+function showFacts(s) {
+  const minutes = Math.floor(s.tripMs / 60000);
+  const hours = Math.floor(minutes / 60);
+  const km = s.tripKm < 100 ? s.tripKm.toFixed(1).replace('.', ',') : String(Math.round(s.tripKm));
+  setText($('tripKm'), `${km} km`);
+  setText($('tripTime'), hours ? `${hours} h ${minutes % 60} min` : `${minutes} min`);
+  setText($('altitude'), s.altitude === null ? '–' : `${Math.round(s.altitude)} m`);
+}
+
 function update() {
   updateTilt();
   const s = tracker.snapshot(Date.now());
@@ -78,7 +90,9 @@ function update() {
   panel.dataset.heading = s.heading === null ? 'none' : s.headingLive && !message ? 'live' : 'held';
   panel.dataset.speed = s.signal === 'ok' ? 'live' : 'held';
 
+  showFacts(s);
   if (message) {
+    meter.set(null);
     setText($('msgTitle'), MESSAGES[message][0]);
     setText($('msgText'), MESSAGES[message][1]);
     $('retry').hidden = message !== 'denied';
@@ -87,10 +101,11 @@ function update() {
 
   compass.setHeading(s.heading);
   if (s.heading === null) {
-    setText($('dir'), '–');
+    setText($('dir'), '');
     setText($('dirName'), 'smer po rozjazde');
   }
   setText($('speed'), s.speedKmh === null ? '–' : String(s.speedKmh));
+  meter.set(s.speedKmh);
   setText($('status'), statusText(s));
 }
 
@@ -126,7 +141,7 @@ function drawTilt() {
 function updateTilt() {
   if (!tilt) return;
   const s = tilt.snapshot(Date.now());
-  $('tilt').dataset.state = tiltProblem ? 'off' : s.state;
+  $('panel').dataset.tilt = tiltProblem ? 'off' : s.state;
   if (s.roll === null) tiltView.show(null, null);
   const text = s.state === 'ok' && !s.gps ? 'Bez GPS menej presné' : TILT_TEXT[s.state];
   setText($('tiltStatus'), tiltNotice || tiltProblem || text);
@@ -162,6 +177,7 @@ async function calibrate() {
 // ---------- Spustenie ----------
 function showPanel(screen) {
   document.body.dataset.screen = screen;
+  tracker.startTrip(Date.now());
   clearInterval(uiTimer);
   uiTimer = setInterval(update, 500);
   wake.start();
@@ -222,6 +238,7 @@ function stopDemo() {
   demo.stop();
   demo = null;
   tilt = null;
+  meter.reset();
   notice('');
   clearInterval(uiTimer);
   tracker.reset();
@@ -242,6 +259,7 @@ document.addEventListener('visibilitychange', () => {
   checkForUpdate();
 });
 
+startClock($('clock'));
 setText($('version'), `v${VERSION}`);
 setText($('startHint'), isIos && !isInstalled
   ? 'Na celú obrazovku: Zdieľať → Pridať na plochu, potom otvor ikonu z plochy.'

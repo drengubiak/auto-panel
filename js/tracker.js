@@ -37,6 +37,15 @@ export class Tracker {
     this.heading = null;
     this.moving = false;
     this.headingFresh = false;
+    this.altitude = null;
+    this.startTrip(null);
+  }
+
+  // Kilometre a čas od ťuknutia na Štart. Je to len súčet, žiadna trasa.
+  startTrip(now) {
+    this.tripStart = now;
+    this.tripM = 0;
+    this.tripPoint = null; // posledná už započítaná poloha
   }
 
   // fix: { time, lat, lon, accuracy, speed (m/s | null), heading (° | null) }
@@ -72,8 +81,32 @@ export class Tracker {
         this.headingFresh = true;
       }
     }
+    this.addAltitude(fix);
+    this.addDistance(fix);
     this.history.push(fix);
     return true;
+  }
+
+  addAltitude({ altitude, altitudeAccuracy: error }) {
+    if (typeof altitude !== 'number' || !valid(error) || error > CONFIG.maxAltitudeErrorM) return;
+    this.altitude = this.altitude === null ? altitude : this.altitude + (altitude - this.altitude) * 0.15;
+  }
+
+  addDistance(fix) {
+    const last = this.tripPoint;
+    const point = { ...fix, kmh: this.speedKmh };
+    if (!last) { this.tripPoint = point; return; }
+    const ms = fix.time - last.time;
+    if (ms <= 3000 && last.kmh !== null && point.kmh !== null) {
+      const kmh = (last.kmh + point.kmh) / 2;
+      if (kmh >= CONFIG.zeroBelowKmh) this.tripM += (kmh / MS_TO_KMH) * (ms / 1000);
+    } else {
+      // Po výpadku signálu (tunel) započítaj aspoň priamu vzdialenosť.
+      const m = distanceM(last, fix);
+      if (m < Math.max(CONFIG.trackMinM, fix.accuracy)) return;
+      if (this.derivedKmh(last, fix) <= CONFIG.maxDerivedKmh) this.tripM += m;
+    }
+    this.tripPoint = point;
   }
 
   // Najnovšia staršia poloha, ktorá je dosť ďaleko na spoľahlivý výpočet.
@@ -113,6 +146,9 @@ export class Tracker {
       signal,
       accuracy: this.accuracy,
       speedKmh: kmh === null ? null : (kmh < CONFIG.zeroBelowKmh ? 0 : Math.round(kmh)),
+      altitude: usable ? this.altitude : null,
+      tripKm: this.tripM / 1000,
+      tripMs: this.tripStart === null ? 0 : now - this.tripStart,
       heading: this.heading,
       headingLive: signal === 'ok' && this.moving && this.headingFresh,
     };

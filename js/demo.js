@@ -55,7 +55,7 @@ export class Demo {
     this.onMotion = onMotion;
     this.time = time;
     this.phone = phoneAxes(holderYaw, holderBack);
-    Object.assign(this, { lat: 49, lon: 20, heading: 340, kmh: 0, turn: 0, up: 0, lean: 0 });
+    Object.assign(this, { lat: 49, lon: 20, altitude: 300, heading: 340, kmh: 0, turn: 0, up: 0, lean: 0 });
     this.index = 0;
     this.left = ROUTE[0].s;
     this.sinceFix = 1;
@@ -101,6 +101,7 @@ export class Demo {
 
   move(dt) {
     const m = (this.kmh / 3.6) * dt;
+    this.altitude += m * Math.sin(this.up * RAD);
     this.lat += (m * Math.cos(this.heading * RAD)) / M_PER_DEG;
     this.lon += (m * Math.sin(this.heading * RAD)) / (M_PER_DEG * Math.cos(this.lat * RAD));
   }
@@ -137,6 +138,8 @@ export class Demo {
       accuracy: 6,
       speed: this.kmh / 3.6,
       heading: this.leg.noHeading || this.kmh < 1 ? null : this.heading,
+      altitude: this.altitude + noise(2),
+      altitudeAccuracy: 5,
     });
   }
 }

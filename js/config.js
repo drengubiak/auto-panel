@@ -37,6 +37,18 @@ export const CONFIG = {
   // O koľko stupňov treba prejsť za hranicu, aby sa zmenil nápis (napr. S na SV).
   labelHysteresisDeg: 4,
 
+  // ---------- Stĺpec rýchlosti ----------
+  // Zelená do prvej hranice, oranžová do druhej, vyššie červená. Nie sú to obmedzenia na ceste.
+  speedOrangeKmh: 50,
+  speedRedKmh: 90,
+  speedMaxKmh: 140,
+  speedStepKmh: 5,       // koľko km/h je jeden dielik
+  speedSmoothS: 0.45,    // plynulosť pohybu stĺpca v sekundách
+  speedPeakHoldMs: 4000, // ako dlho ostane čiarka na najvyššej rýchlosti
+
+  // Nadmorskú výšku s horšou presnosťou neukazuj.
+  maxAltitudeErrorM: 30,
+
   // ---------- Náklon auta ----------
   // Za koľko sekúnd akcelerometer opraví náklon z gyroskopu: v stoji, počas jazdy, bez GPS.
   tiltStandS: 1.5,

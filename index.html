@@ -21,29 +21,41 @@
 <body data-screen="start">
 
   <main id="panel" class="panel" data-view="message">
+    <div class="direction"><span id="dir" class="dir"></span> <span id="dirName" class="dir-name"></span></div>
+    <div id="clock" class="clock"></div>
+
     <section id="compass" class="compass" aria-hidden="true"></section>
 
-    <section class="values">
-        <div id="dir" class="dir">–</div>
-        <div id="dirName" class="dir-name"></div>
-        <div class="speed"><div id="speed" class="speed-num">–</div><div class="speed-unit">km/h</div></div>
-        <div id="status" class="status"></div>
+    <section class="speed">
+      <div id="meter" class="meter" aria-hidden="true"></div>
+      <div class="speed-text">
+        <div id="speed" class="speed-num">–</div>
+        <div class="speed-unit">km/h</div>
+      </div>
+      <div id="status" class="status"></div>
     </section>
 
     <section class="message">
-        <h1 id="msgTitle"></h1>
-        <p id="msgText"></p>
-        <button id="retry" class="btn-small" type="button" hidden>Skúsiť znova</button>
+      <h1 id="msgTitle"></h1>
+      <p id="msgText"></p>
+      <button id="retry" class="btn-small" type="button" hidden>Skúsiť znova</button>
     </section>
 
-    <section id="tilt" class="tilt">
+    <section class="tilt">
       <div id="roll" class="gauge"></div>
       <div id="pitch" class="gauge"></div>
-      <div class="tilt-foot">
-        <div id="tiltStatus" class="tilt-status"></div>
-        <button id="btnCalibrate" class="btn-calibrate" type="button">Kalibrovať</button>
-      </div>
+      <div id="tiltStatus" class="tilt-status"></div>
     </section>
+
+    <footer class="foot">
+      <button id="btnExitDemo" class="btn-foot demo-badge" type="button">DEMO · ukončiť</button>
+      <div class="facts">
+        <div><b id="tripKm"></b><small>od Štartu</small></div>
+        <div><b id="tripTime"></b><small>čas od Štartu</small></div>
+        <div><b id="altitude"></b><small>nad morom</small></div>
+      </div>
+      <button id="btnCalibrate" class="btn-foot btn-calibrate" type="button">Kalibrovať</button>
+    </footer>
   </main>
 
   <div id="start" class="start">
@@ -52,8 +64,6 @@
     <p id="startHint" class="start-hint"></p>
     <p id="offline" class="start-offline"></p>
   </div>
-
-  <button id="btnExitDemo" class="demo-badge" type="button">DEMO · ukončiť</button>
 
   <div id="notes" class="notes"></div>
   <div id="version" class="version"></div>
