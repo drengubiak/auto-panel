@@ -38,13 +38,6 @@ body {
 button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
 [hidden] { display: none !important; }
 
-/* Z ikony na ploche: iPhone po otočení niekedy hlási nižšiu obrazovku, než naozaj je,
-   a dole by ostal prázdny pruh. Preto si vezmi celú výšku displeja. */
-@media (display-mode: standalone) {
-  :root { --vh: 1vh; }
-  body { bottom: auto; height: 100vh; }
-}
-
 /* ---------- Rozloženie ---------- */
 .panel {
   position: absolute;
