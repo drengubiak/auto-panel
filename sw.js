@@ -21,6 +21,7 @@ const FILES = [
   'js/demo.js',
   'js/menu.js',
   'js/motion.js',
+  'js/rides.js',
   'js/speedmeter.js',
   'js/sprint.js',
   'js/sun.js',

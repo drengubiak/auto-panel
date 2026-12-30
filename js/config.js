@@ -46,6 +46,9 @@ export const CONFIG = {
   speedSmoothS: 0.45,    // plynulosť pohybu stĺpca v sekundách
   speedPeakHoldMs: 4000, // ako dlho ostane čiarka na najvyššej rýchlosti
 
+  // Po dlhšom výpadku GPS počas zákazky sú kilometre len odhad priamou čiarou.
+  rideGapMs: 10000,
+
   // Ponuka Zobrazenie sa bez dotyku zavrie po tomto čase.
   menuCloseMs: 8000,
 

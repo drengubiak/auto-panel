@@ -1,7 +1,7 @@
 // Ponuka Zobrazenie: veľké dlaždice na prepínanie priamo v paneli, aj počas jazdy.
 import { CONFIG } from './config.js';
 
-export const EXTRAS = { forces: 'Sily', wait: 'Čakanie', sprint: 'Zrýchlenie', sun: 'Slnko', speeds: 'Rýchlosti', none: 'Nič' };
+export const EXTRAS = { forces: 'Sily', wait: 'Čakanie', rides: 'Zákazky', sprint: 'Zrýchlenie', sun: 'Slnko', speeds: 'Rýchlosti', none: 'Nič' };
 const PARTS = { compass: 'Kompas', tilt: 'Náklon', facts: 'Kilometre a čas' };
 export const NIGHTS = { off: 'Noc: vypnutá', on: 'Noc: zapnutá', auto: 'Noc: sama' };
 

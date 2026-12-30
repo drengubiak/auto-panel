@@ -299,7 +299,8 @@ body[data-screen="start"] .panel { visibility: hidden; }
 .pair b { display: block; font-size: min(calc(12 * var(--vh)), 5.6vw); line-height: 1.2; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pair small { display: block; min-height: 1.3em; font-size: 15px; line-height: 1.3; font-weight: 600; color: var(--muted); }
 .pair-footer { grid-column: 1 / 3; font-size: 17px; font-weight: 600; color: var(--accent); }
-.panel[data-extra="wait"] .extra-wait {
+.panel[data-extra="wait"] .extra-wait,
+.panel[data-extra="rides"] .extra-rides {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -332,6 +333,10 @@ body[data-screen="start"] .panel { visibility: hidden; }
   font-size: 19px;
   font-weight: 700;
 }
+.ride-note { min-height: 1.3em; font-size: 15px; line-height: 1.3; font-weight: 600; color: var(--muted); text-align: center; }
+.ride-buttons { display: flex; justify-content: center; gap: 6px; }
+.ride-buttons .btn-wait { min-width: 0; padding: 0 11px; font-size: 16px; white-space: nowrap; }
+.ride-buttons .btn-shift { font-size: 14px; font-weight: 600; color: var(--muted); }
 .btn-wait[data-state="run"] { background: var(--accent); color: var(--c-04222f); }
 
 /* ---------- Spodný riadok ---------- */
@@ -386,6 +391,7 @@ body[data-screen="demo"] .demo-badge { display: block; }
   font-size: min(18px, 2.4vw);
   font-weight: 700;
 }
+.menu-row:first-of-type button { font-size: min(16px, 2.2vw); }
 .menu-row button[aria-pressed="true"] { background: var(--c-d3e0ea); color: var(--c-06080b); }
 .menu-row .menu-done { background: var(--accent); color: var(--c-04222f); }
 
@@ -562,7 +568,7 @@ body[data-screen="start"] .notes { display: none; }
   .panel[data-extra][data-compass-show] { grid-template-columns: minmax(0, 1fr); }
   .pair b { font-size: 9vw; }
   .menu-row { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .menu-row button { height: 8dvh; font-size: 3.8vw; }
+  .menu-row button, .menu-row:first-of-type button { height: 8dvh; font-size: 3.8vw; }
   .facts b { font-size: 4.2vw; }
   .btn-foot { padding: 0 12px; }
   .foot { gap: 6px; margin-bottom: 14px; flex-wrap: wrap; justify-content: center; }

@@ -10,6 +10,7 @@ import { TiltView } from './tiltview.js';
 import { Forces } from './forces.js';
 import { ForceView } from './forceview.js';
 import { Waiting } from './waiting.js';
+import { Rides } from './rides.js';
 import { Sprint } from './sprint.js';
 import { sunTimes } from './sun.js';
 import { ExtrasView, duration } from './extras.js';
@@ -39,7 +40,8 @@ const meter = new SpeedMeter($('meter'), $('speed'));
 const wake = new WakeLock((held) => setNote('wake', held || !isIos ? '' :
   'Displej môže zhasnúť: Nastavenia → Displej a jas → Uzamykanie → Nikdy'));
 
-// V telefóne ostáva len toto: kalibrácia držiaka, nastavené zobrazenie a začiatok čakania. Poloha nie.
+// V telefóne ostáva len toto: kalibrácia držiaka, nastavené zobrazenie, začiatok čakania
+// a súčet kilometrov so zákazníkmi. Poloha nie.
 const memory = (key) => ({
   load() {
     try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
@@ -51,9 +53,11 @@ const memory = (key) => ({
 const tiltStore = memory('auto-panel-tilt-1');
 const viewStore = memory('auto-panel-view-1');
 const waitStore = memory('auto-panel-wait-1');
+const ridesStore = memory('auto-panel-rides-1');
 
 const forceView = new ForceView($('forces'));
 const waiting = new Waiting($('waitTitle'), $('waitTime'), $('btnWait'));
+const rides = new Rides({ title: $('rideTitle'), value: $('rideKm'), note: $('rideNote'), main: $('btnRide'), side: $('btnShift') });
 const extrasView = new ExtrasView($('sprint'), $('sun'), $('speeds'));
 let forces = null;
 let sprint = new Sprint();
@@ -91,6 +95,8 @@ function showExtra(s) {
   if (view.extra === 'sprint') extrasView.showSprint(sprint);
   if (view.extra === 'sun') extrasView.showSun(sun, now);
   if (view.extra === 'speeds') extrasView.showSpeeds(s);
+  // Pripomeň bežiacu zákazku, keď je vpravo iný doplnok.
+  setNote('ride', rides.running && view.extra !== 'rides' ? 'Zákazka beží' : '');
 }
 
 function applyNight() {
@@ -151,7 +157,10 @@ function update() {
 }
 
 function onFix(fix) {
+  const beforeM = tracker.tripM;
+  const beforeTime = tracker.tripPoint?.time;
   const used = tracker.addFix(fix, Date.now());
+  if (used) rides.add(tracker.tripM - beforeM, fix.time - beforeTime > CONFIG.rideGapMs);
   if (used && fix.speed !== null && tracker.speedKmh !== null) sprint.add(fix.time, tracker.speedKmh);
   if (used && tracker.speedKmh >= CONFIG.moveOnKmh) drivingUntil = Date.now() + 3000;
   if (used && tilt && tracker.speedKmh !== null) tilt.addSpeed(fix.time, tracker.speedKmh / 3.6);
@@ -297,6 +306,7 @@ async function startReal() {
   forces = new Forces();
   sprint = new Sprint();
   waiting.open(waitStore);
+  rides.open(ridesStore);
   startMotion(onMotion);
 
   // Keby iOS na senzory neodpovedal, GPS sa aj tak spustí.
@@ -326,6 +336,7 @@ function startDemo() {
   forces = new Forces();
   sprint = new Sprint();
   waiting.open(null);
+  rides.open(null);
   drivingUntil = 0;
   tiltProblem = '';
   demo = new Demo({ onFix, onMotion });
@@ -341,7 +352,9 @@ function stopDemo() {
   sun = null;
   menu.close();
   waiting.open(null);
+  rides.open(null);
   setNote('tilt', '');
+  setNote('ride', '');
   meter.reset();
   notice('');
   clearInterval(uiTimer);
@@ -362,7 +375,7 @@ applyView();
 $('retry').addEventListener('click', () => location.reload());
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) return;
+  if (document.hidden) return rides.save();
   if (gps) gps.restart();
   checkForUpdate();
 });
