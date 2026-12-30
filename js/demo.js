@@ -4,6 +4,7 @@ import { cross, unit } from './tilt.js';
 
 // s = trvanie v sekundách, kmh = cieľová rýchlosť, turn = zatáčanie v °/s (+ doprava),
 // up = stúpanie v °, lean = náklon cesty doprava v °,
+// rate = ako prudko mení rýchlosť v km/h za sekundu,
 // noHeading = GPS nedá smer (musí sa vypočítať), noSignal = tunel
 const ROUTE = [
   { s: 6, kmh: 0, turn: 0 },
@@ -12,7 +13,7 @@ const ROUTE = [
   { s: 8, kmh: 50, turn: 0, up: 6 },
   { s: 6, kmh: 26, turn: -20, up: 3 }, // cez sever späť, kratšou stranou
   { s: 7, kmh: 45, turn: 0, up: -5 },
-  { s: 8, kmh: 0, turn: 0 },           // semafor
+  { s: 8, kmh: 0, turn: 0, rate: 15 }, // semafor, prudké brzdenie
   { s: 7, kmh: 35, turn: 0, lean: 4 },
   { s: 9, kmh: 28, turn: -20, lean: -3 },
   { s: 10, kmh: 50, turn: 0, noHeading: true },
@@ -83,8 +84,8 @@ export class Demo {
       this.index = (this.index + 1) % ROUTE.length;
       this.left += this.leg.s;
     }
-    const { kmh, turn, up = 0, lean = 0 } = this.leg;
-    this.kmh = toward(this.kmh, kmh, 8 * dt);
+    const { kmh, turn, up = 0, lean = 0, rate = 6 } = this.leg;
+    this.kmh = toward(this.kmh, kmh, rate * dt);
     this.turn = toward(this.turn, this.kmh > 5 ? turn : 0, 15 * dt);
     this.up = toward(this.up, up, 3 * dt);
     this.lean = toward(this.lean, lean, 3 * dt);

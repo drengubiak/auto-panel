@@ -7,6 +7,9 @@ import { Tilt } from './tilt.js';
 import { SpeedMeter } from './speedmeter.js';
 import { startClock } from './clock.js';
 import { TiltView } from './tiltview.js';
+import { Forces } from './forces.js';
+import { ForceView } from './forceview.js';
+import { Waiting } from './waiting.js';
 import { startMotion } from './motion.js';
 import { CONFIG } from './config.js';
 
@@ -27,24 +30,27 @@ const MESSAGES = {
 };
 
 const tracker = new Tracker();
-const compass = new Compass($('compass'), (dir) => {
-  setText($('dir'), dir.short);
-  setText($('dirName'), dir.name);
-});
+const compass = new Compass($('compass'), (dir) => setText($('dirName'), dir.name));
 const meter = new SpeedMeter($('meter'), $('speed'));
 const wake = new WakeLock((held) => setNote('wake', held || !isIos ? '' :
   'Displej môže zhasnúť: Nastavenia → Displej a jas → Uzamykanie → Nikdy'));
 
-// Kalibrácia náklonu ostáva v telefóne. Je to len poloha držiaka, nie poloha auta.
-const TILT_KEY = 'auto-panel-tilt-1';
-const tiltStore = {
+// V telefóne ostáva len toto: kalibrácia držiaka, zvolený doplnok a začiatok čakania. Poloha nie.
+const memory = (key) => ({
   load() {
-    try { return JSON.parse(localStorage.getItem(TILT_KEY)); } catch { return null; }
+    try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
   },
   save(data) {
-    try { localStorage.setItem(TILT_KEY, JSON.stringify(data)); } catch { /* bez pamäte platí do zavretia */ }
+    try { localStorage.setItem(key, JSON.stringify(data)); } catch { /* bez pamäte platí do zavretia */ }
   },
-};
+});
+const tiltStore = memory('auto-panel-tilt-1');
+const extraStore = memory('auto-panel-extra-1');
+const waitStore = memory('auto-panel-wait-1');
+
+const forceView = new ForceView($('forces'));
+const waiting = new Waiting($('waitTitle'), $('waitTime'), $('btnWait'));
+let forces = null;
 const tiltView = new TiltView($('roll'), $('pitch'));
 let tilt = null;
 let tiltProblem = '';  // prečo senzory nejdú
@@ -101,7 +107,6 @@ function update() {
 
   compass.setHeading(s.heading);
   if (s.heading === null) {
-    setText($('dir'), '');
     setText($('dirName'), 'smer po rozjazde');
   }
   setText($('speed'), s.speedKmh === null ? '–' : String(s.speedKmh));
@@ -111,6 +116,7 @@ function update() {
 
 function onFix(fix) {
   const used = tracker.addFix(fix, Date.now());
+  if (used && tracker.speedKmh >= CONFIG.moveOnKmh) drivingUntil = Date.now() + 3000;
   if (used && tilt && tracker.speedKmh !== null) tilt.addSpeed(fix.time, tracker.speedKmh / 3.6);
   update();
 }
@@ -120,13 +126,14 @@ const TILT_TEXT = {
   waiting: 'Čakám na senzory…',
   uncalibrated: 'Zastav na rovine a ťukni na Kalibrovať',
   moved: 'Držiak sa pohol, nakalibruj znova',
-  learning: 'Zatiaľ približne, učím sa, kde je predok auta',
+  learning: 'Náklon je zatiaľ približný, učím sa, kde je predok auta',
   ok: '',
 };
 
 function onMotion(t, force, gyro) {
   if (!tilt) return;
   tilt.addMotion(t, force, gyro);
+  forces.add(t, force, tilt, scoring());
   if (!tiltFrame) tiltFrame = requestAnimationFrame(drawTilt);
 }
 
@@ -136,6 +143,19 @@ function drawTilt() {
   if (!tilt) return;
   const s = tilt.snapshot(Date.now());
   tiltView.show(s.roll, s.pitch);
+  if (extra === 'forces') forceView.showDot(forceState(s));
+}
+
+// Keď náklon nesedí (nekalibrované, pohnutý držiak), sily by boli vymyslené.
+function forceState(tiltState) {
+  const s = forces.snapshot(Date.now());
+  return tiltState.roll === null ? { ...s, forward: null, right: null } : s;
+}
+
+// Hodnoť len jazdu: podľa GPS, so správnym náklonom. Brzdenie do zastavenia ešte dobehne.
+let drivingUntil = 0;
+function scoring() {
+  return Date.now() < drivingUntil && Boolean(tilt.shown) && !tilt.movedSince;
 }
 
 function updateTilt() {
@@ -143,8 +163,15 @@ function updateTilt() {
   const s = tilt.snapshot(Date.now());
   $('panel').dataset.tilt = tiltProblem ? 'off' : s.state;
   if (s.roll === null) tiltView.show(null, null);
-  const text = s.state === 'ok' && !s.gps ? 'Bez GPS menej presné' : TILT_TEXT[s.state];
-  setText($('tiltStatus'), tiltNotice || tiltProblem || text);
+  const state = forceState(s);
+  forceView.showDot(state);
+  forceView.showScore(state);
+
+  // Dôležité hlásenie ide namiesto čísel, menej dôležité len drobným písmom dole.
+  const main = tiltNotice || tiltProblem || (s.roll === null ? TILT_TEXT[s.state] : '');
+  setText($('tiltStatus'), main);
+  $('panel').dataset.tiltText = main ? 'status' : 'numbers';
+  setNote('tilt', main ? '' : s.state === 'learning' ? TILT_TEXT.learning : s.gps ? '' : 'Náklon je bez GPS menej presný');
 }
 
 function notice(text, ms) {
@@ -174,6 +201,25 @@ async function calibrate() {
   else notice('Hotovo, toto je nula', 3000);
 }
 
+// ---------- Doplnok vpravo, vždy len jeden ----------
+const EXTRAS = ['forces', 'wait', 'none'];
+let extra = '';
+
+function chooseExtra(name) {
+  extra = EXTRAS.includes(name) ? name : EXTRAS[0];
+  $('panel').dataset.extra = extra;
+  for (const button of document.querySelectorAll('[data-extra][type="button"]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.extra === extra));
+  }
+}
+
+// Ťuknutie na doplnok ho prepne na ďalší, za jazdy nie.
+function nextExtra() {
+  if (isDriving() && !demo) return;
+  chooseExtra(EXTRAS[(EXTRAS.indexOf(extra) + 1) % EXTRAS.length]);
+  extraStore.save(extra);
+}
+
 // ---------- Spustenie ----------
 function showPanel(screen) {
   document.body.dataset.screen = screen;
@@ -201,6 +247,8 @@ async function startReal() {
   showPanel('real');
 
   tilt = new Tilt(tiltStore);
+  forces = new Forces();
+  waiting.open(waitStore);
   startMotion(onMotion);
 
   // Keby iOS na senzory neodpovedal, GPS sa aj tak spustí.
@@ -227,6 +275,9 @@ function startDemo() {
   compass.reset();
   blocked = null;
   tilt = new Tilt(); // demo skutočnú kalibráciu nečíta ani neprepíše
+  forces = new Forces();
+  waiting.open(null);
+  drivingUntil = 0;
   tiltProblem = '';
   demo = new Demo({ onFix, onMotion });
   demo.start();
@@ -238,6 +289,8 @@ function stopDemo() {
   demo.stop();
   demo = null;
   tilt = null;
+  waiting.open(null);
+  setNote('tilt', '');
   meter.reset();
   notice('');
   clearInterval(uiTimer);
@@ -251,6 +304,11 @@ $('btnStart').addEventListener('click', startReal);
 $('btnDemo').addEventListener('click', startDemo);
 $('btnCalibrate').addEventListener('click', calibrate);
 $('btnExitDemo').addEventListener('click', stopDemo);
+$('extra').addEventListener('click', nextExtra);
+for (const button of document.querySelectorAll('.choice button')) {
+  button.addEventListener('click', () => { chooseExtra(button.dataset.extra); extraStore.save(extra); });
+}
+chooseExtra(extraStore.load());
 $('retry').addEventListener('click', () => location.reload());
 
 document.addEventListener('visibilitychange', () => {
@@ -260,7 +318,15 @@ document.addEventListener('visibilitychange', () => {
 });
 
 startClock($('clock'));
-setText($('version'), `v${VERSION}`);
+
+// Keď iPhone hlási nižšiu obrazovku, než naozaj je, ukáž obe čísla vedľa verzie.
+function showVersion() {
+  const real = Math.min(screen.width, screen.height);
+  const short = isInstalled && isIos && innerWidth > innerHeight && real - innerHeight > 2;
+  setText($('version'), `v${VERSION}${short ? ` · výška ${innerHeight} z ${real}` : ''}`);
+}
+showVersion();
+addEventListener('resize', showVersion);
 setText($('startHint'), isIos && !isInstalled
   ? 'Na celú obrazovku: Zdieľať → Pridať na plochu, potom otvor ikonu z plochy.'
   : 'Otoč iPhone na šírku. Ak sa obraz neotočí, vypni zámok otočenia.');

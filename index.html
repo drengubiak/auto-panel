@@ -21,7 +21,7 @@
 <body data-screen="start">
 
   <main id="panel" class="panel" data-view="message">
-    <div class="direction"><span id="dir" class="dir"></span> <span id="dirName" class="dir-name"></span></div>
+    <div id="dirName" class="direction"></div>
     <div id="clock" class="clock"></div>
 
     <section id="compass" class="compass" aria-hidden="true"></section>
@@ -41,10 +41,20 @@
       <button id="retry" class="btn-small" type="button" hidden>Skúsiť znova</button>
     </section>
 
-    <section class="tilt">
-      <div id="roll" class="gauge"></div>
-      <div id="pitch" class="gauge"></div>
-      <div id="tiltStatus" class="tilt-status"></div>
+    <section class="side">
+      <div class="tilt">
+        <div id="roll" class="gauge"></div>
+        <div id="pitch" class="gauge"></div>
+        <div id="tiltStatus" class="tilt-status"></div>
+      </div>
+      <div id="extra" class="extra">
+        <div id="forces" class="extra-forces"></div>
+        <div class="extra-wait">
+          <div id="waitTitle" class="wait-title"></div>
+          <div id="waitTime" class="wait-time"></div>
+          <button id="btnWait" class="btn-wait" type="button"></button>
+        </div>
+      </div>
     </section>
 
     <footer class="foot">
@@ -60,6 +70,12 @@
 
   <div id="start" class="start">
     <button id="btnStart" class="btn-start" type="button">Štart</button>
+    <div class="choice" role="group" aria-label="Doplnok vpravo">
+      <span>Doplnok</span>
+      <button type="button" data-extra="forces">Sily a skóre</button>
+      <button type="button" data-extra="wait">Čakanie</button>
+      <button type="button" data-extra="none">Nič</button>
+    </div>
     <button id="btnDemo" class="btn-small" type="button">Demo jazda</button>
     <p id="startHint" class="start-hint"></p>
     <p id="offline" class="start-offline"></p>

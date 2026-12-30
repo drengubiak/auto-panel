@@ -72,4 +72,19 @@ export const CONFIG = {
   // Auto na obrázku sa nakláňa toľkokrát viac než naozaj, aby bolo vidno aj malé uhly.
   // Čísla v stupňoch sú vždy skutočné.
   tiltPictureGain: 2,
+
+  // ---------- Sily v aute ----------
+  // Sila v násobkoch gravitácie (g). Bežná pokojná jazda je do 0,2 g.
+  forceOrangeG: 0.25,  // nad touto silou je bodka oranžová a skóre klesá
+  forceRedG: 0.4,      // nad touto je červená
+  forceMaxG: 0.5,      // okraj kruhu
+  forceSmoothS: 0.18,  // vyhladenie otrasov, vyššie číslo = pokojnejšia bodka
+
+  // ---------- Skóre plynulosti 0 až 100 ----------
+  // Príklad: brzdenie silou 0,45 g dve sekundy uberie asi 8 bodov.
+  scoreLossPerG: 25,   // body za sekundu za každé celé g nad oranžovou hranicou
+  scoreRecoverS: 120,  // za taký čas pokojnej jazdy sa vrátia asi dve tretiny stratených bodov
+  scoreReadyS: 20,     // prvé skóre ukáž po toľkých sekundách jazdy
+  scoreGreen: 80,      // od tohto skóre zelená
+  scoreOrange: 55,     // od tohto oranžová, nižšie červená
 };
